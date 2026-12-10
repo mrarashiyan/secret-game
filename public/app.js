@@ -331,12 +331,38 @@
     }
   }
 
-  socket.on('state', (s) => { state = s; render(); });
+  // ---------- روشن نگه داشتن صفحه در طول بازی ----------
+  // مرورگر وقتی تب پنهان می‌شه قفل رو خودش آزاد می‌کنه، پس با برگشتن به تب یا هر لمس دوباره می‌گیریمش.
+  let wakeLock = null;
+  let wakeLockPending = false;
+  async function syncWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    const want = state?.phase === 'playing' && document.visibilityState === 'visible';
+    if (want && !wakeLock && !wakeLockPending) {
+      wakeLockPending = true;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        wakeLock = lock;
+        if (state?.phase !== 'playing') syncWakeLock(); // اگه وسط درخواست بازی تموم شد
+      } catch { /* مثلاً حالت کم‌مصرف باتری؛ بی‌صدا رد می‌شیم */ }
+      wakeLockPending = false;
+    } else if (!want && wakeLock && state?.phase !== 'playing') {
+      const lock = wakeLock;
+      wakeLock = null;
+      lock.release().catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', syncWakeLock);
+  document.addEventListener('click', syncWakeLock);
+
+  socket.on('state', (s) => { state = s; render(); syncWakeLock(); });
 
   socket.on('kicked', () => {
     setSession(null);
     history.replaceState(null, '', '/');
     renderHome();
+    syncWakeLock();
     toast('سازنده‌ی بازی تو رو از بازی حذف کرد');
   });
 
