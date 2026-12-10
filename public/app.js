@@ -10,6 +10,7 @@
   let mounted = null; // فاز فعلی که روی صفحه ساخته شده
   let editingFacts = false;
   let lastRoundIndex = -1;
+  let decoyPicks = {}; // انتخاب‌های نمایشی نویسنده روی فکت خودش (فقط محلی)
 
   // ---------- ابزارها ----------
   const setKids = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
@@ -225,7 +226,7 @@
 
   // ---------- بازی ----------
   function renderPlaying() {
-    if (mounted !== 'playing') { mounted = 'playing'; lastRoundIndex = -1; window.scrollTo(0, 0); }
+    if (mounted !== 'playing') { mounted = 'playing'; lastRoundIndex = -1; decoyPicks = {}; window.scrollTo(0, 0); }
     const r = state.round;
     const isNew = r.index !== lastRoundIndex;
     lastRoundIndex = r.index;
@@ -233,19 +234,21 @@
 
     const factCard = el('div', { class: `fact-card${isNew ? ' pop' : ''}` }, r.text);
 
-    let middle;
-    if (r.isMine) {
-      middle = el('div', { class: 'mine' }, el('b', {}, 'این فکت خودته 🤫'), el('div', { class: 'muted small' }, 'چیزی لو نده! منتظر بمون بقیه حدس بزنن.'));
-    } else {
-      middle = el('div', {},
-        el('h2', {}, 'به نظرت این فکت مال کیه؟'),
-        el('div', { class: 'choices' }, state.players.filter((p) => p.id !== state.me.id).map((p) =>
-          el('button', {
-            class: `choice${r.myGuess === p.id ? ' selected' : ''}`,
-            'aria-pressed': r.myGuess === p.id ? 'true' : 'false',
-            onclick: () => emit('guess', { targetId: p.id }),
-          }, avatar(p), el('span', {}, p.name)))));
-    }
+    // نویسنده‌ی فکت هم دقیقاً همین صفحه رو می‌بینه تا اگه کسی صفحه‌ش رو دید، لو نره.
+    // انتخابش فقط توی مرورگر خودش می‌مونه و به سرور فرستاده نمی‌شه.
+    const picked = r.isMine ? decoyPicks[r.index] ?? null : r.myGuess;
+    const pick = (p) => {
+      if (r.isMine) { decoyPicks[r.index] = p.id; renderPlaying(); }
+      else emit('guess', { targetId: p.id });
+    };
+    const middle = el('div', {},
+      el('h2', {}, 'به نظرت این فکت مال کیه؟'),
+      el('div', { class: 'choices' }, state.players.filter((p) => p.id !== state.me.id).map((p) =>
+        el('button', {
+          class: `choice${picked === p.id ? ' selected' : ''}`,
+          'aria-pressed': picked === p.id ? 'true' : 'false',
+          onclick: () => pick(p),
+        }, avatar(p), el('span', {}, p.name)))));
 
     // فقط تعداد رو نشون می‌دیم؛ نشون دادن اسم کسایی که حدس زدن، نویسنده رو لو می‌ده
     const status = el('div', { class: 'muted small', style: 'margin-bottom:12px;text-align:center' },

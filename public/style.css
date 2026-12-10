@@ -150,7 +150,6 @@ textarea { resize: vertical; min-height: 72px; }
 .choice .avatar { width: 30px; height: 30px; font-size: 13px; }
 .choice span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice.selected { border-color: var(--violet); background: var(--violet-soft); }
-.mine { text-align: center; padding: 20px; background: var(--surface-2); border-radius: 14px; margin-bottom: 16px; }
 .voters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 
 /* results */
